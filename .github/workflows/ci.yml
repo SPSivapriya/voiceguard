@@ -66,6 +66,15 @@ jobs:
           assert compliance["runtime"]["status"] == "completed_with_fail_findings", compliance
           assert compliance["runtime"]["report_copied"] is True, compliance
           assert compliance["elapsed_seconds"] <= 180.0, f"Cold execution exceeded 180s: {compliance['elapsed_seconds']}"
+          report = json.loads(Path("data/generated/phase11_audit_report.json").read_text(encoding="utf-8"))
+          print(
+              f"::notice title=Phase11DockerRun::total={compliance['elapsed_seconds']}s "
+              f"build={compliance['build']['elapsed_seconds']}s "
+              f"runtime={compliance['runtime']['elapsed_seconds']}s "
+              f"status={compliance['runtime']['status']} "
+              f"exit={compliance['exit_code']} "
+              f"summary={report.get('summary')}"
+          )
           PY
           if [ "$rc" -ne 2 ]; then
             echo "Expected exit code 2 (confirmed sample violation), got $rc"
