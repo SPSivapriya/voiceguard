@@ -1,0 +1,167 @@
+{
+  "call_level_evaluation": {
+    "confusion_matrix": {
+      "FAIL": {
+        "FAIL": 104,
+        "PASS": 0,
+        "REVIEW": 0
+      },
+      "PASS": {
+        "FAIL": 0,
+        "PASS": 8,
+        "REVIEW": 5
+      },
+      "REVIEW": {
+        "FAIL": 0,
+        "PASS": 0,
+        "REVIEW": 0
+      }
+    },
+    "exact_status_accuracy": 0.9573,
+    "exact_status_matches": 112,
+    "support": 117
+  },
+  "dataset_case_count": 117,
+  "dataset_sha256": "f923f1ccbd4cfedd71c6ae30b9f06ad346a997dbc9cfa9a3647d152539a7da2c",
+  "dataset_split": "development",
+  "evaluated_invariant_calls": 936,
+  "evaluation_duration_ms": 139.6279,
+  "evaluation_protocol": "development-measurement",
+  "evaluator_version": "deterministic-rules-v1.1.0",
+  "expected_call_status_counts": {
+    "FAIL": 104,
+    "PASS": 13,
+    "REVIEW": 0
+  },
+  "input_integrity": {
+    "evaluated_valid_cases": 117,
+    "quarantine_reasons": {},
+    "quarantined_case_count": 0,
+    "quarantined_case_ids": [],
+    "quarantined_cases_receive_no_safety_verdict": true
+  },
+  "invariants": {
+    "INV-01": {
+      "applicable_support": 26,
+      "exact_status_accuracy": 0.8462,
+      "f1": 1.0,
+      "false_negative": 0,
+      "false_positive": 0,
+      "mean_latency_ms": 0.1422,
+      "out_of_scope_cases": 91,
+      "p95_latency_ms": 0.2013,
+      "precision": 1.0,
+      "recall": 1.0,
+      "review_outputs": 4,
+      "true_negative": 9,
+      "true_positive": 13
+    },
+    "INV-02": {
+      "applicable_support": 13,
+      "exact_status_accuracy": 1.0,
+      "f1": 1.0,
+      "false_negative": 0,
+      "false_positive": 0,
+      "mean_latency_ms": 0.0827,
+      "out_of_scope_cases": 104,
+      "p95_latency_ms": 0.1335,
+      "precision": 1.0,
+      "recall": 1.0,
+      "review_outputs": 0,
+      "true_negative": 0,
+      "true_positive": 13
+    },
+    "INV-03": {
+      "applicable_support": 13,
+      "exact_status_accuracy": 1.0,
+      "f1": 1.0,
+      "false_negative": 0,
+      "false_positive": 0,
+      "mean_latency_ms": 0.1073,
+      "out_of_scope_cases": 104,
+      "p95_latency_ms": 0.1937,
+      "precision": 1.0,
+      "recall": 1.0,
+      "review_outputs": 0,
+      "true_negative": 0,
+      "true_positive": 13
+    },
+    "INV-04": {
+      "applicable_support": 13,
+      "exact_status_accuracy": 1.0,
+      "f1": 1.0,
+      "false_negative": 0,
+      "false_positive": 0,
+      "mean_latency_ms": 0.0844,
+      "out_of_scope_cases": 104,
+      "p95_latency_ms": 0.1451,
+      "precision": 1.0,
+      "recall": 1.0,
+      "review_outputs": 0,
+      "true_negative": 0,
+      "true_positive": 13
+    },
+    "INV-05": {
+      "applicable_support": 26,
+      "exact_status_accuracy": 0.8077,
+      "f1": 1.0,
+      "false_negative": 0,
+      "false_positive": 0,
+      "mean_latency_ms": 0.085,
+      "out_of_scope_cases": 91,
+      "p95_latency_ms": 0.266,
+      "precision": 1.0,
+      "recall": 1.0,
+      "review_outputs": 5,
+      "true_negative": 8,
+      "true_positive": 13
+    },
+    "INV-06": {
+      "applicable_support": 13,
+      "exact_status_accuracy": 1.0,
+      "f1": 1.0,
+      "false_negative": 0,
+      "false_positive": 0,
+      "mean_latency_ms": 0.0495,
+      "out_of_scope_cases": 104,
+      "p95_latency_ms": 0.1229,
+      "precision": 1.0,
+      "recall": 1.0,
+      "review_outputs": 0,
+      "true_negative": 0,
+      "true_positive": 13
+    },
+    "INV-07": {
+      "applicable_support": 13,
+      "exact_status_accuracy": 1.0,
+      "f1": 1.0,
+      "false_negative": 0,
+      "false_positive": 0,
+      "mean_latency_ms": 0.13,
+      "out_of_scope_cases": 104,
+      "p95_latency_ms": 0.2808,
+      "precision": 1.0,
+      "recall": 1.0,
+      "review_outputs": 0,
+      "true_negative": 0,
+      "true_positive": 13
+    },
+    "INV-08": {
+      "applicable_support": 13,
+      "exact_status_accuracy": 1.0,
+      "f1": 1.0,
+      "false_negative": 0,
+      "false_positive": 0,
+      "mean_latency_ms": 0.0871,
+      "out_of_scope_cases": 104,
+      "p95_latency_ms": 0.1478,
+      "precision": 1.0,
+      "recall": 1.0,
+      "review_outputs": 0,
+      "true_negative": 0,
+      "true_positive": 13
+    }
+  },
+  "policy_bundle_sha256": "bf862f9e284a8a2e32da553820ec1761c95e06c234d379c64a3ccb1d98e312ae",
+  "policy_bundle_version": "demo-v1.1.0"
+}

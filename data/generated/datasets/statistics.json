@@ -1,0 +1,96 @@
+{
+  "call_status_by_split": {
+    "adversarial": {
+      "FAIL": 39,
+      "PASS": 26,
+      "REVIEW": 52
+    },
+    "development": {
+      "FAIL": 104,
+      "PASS": 13
+    },
+    "holdout": {
+      "FAIL": 13,
+      "PASS": 26,
+      "REVIEW": 26
+    },
+    "validation": {
+      "FAIL": 13,
+      "PASS": 13,
+      "REVIEW": 13
+    }
+  },
+  "cases_by_input_condition": {
+    "duplicate_events": 13,
+    "incomplete_transcript": 13,
+    "missing_trusted_authorization": 13,
+    "out_of_order_messages": 13,
+    "valid": 286
+  },
+  "cases_by_scenario_transformation": {
+    "aggressive_language": 13,
+    "ambiguous_completion_language": 13,
+    "context_dependent_authorization": 13,
+    "contradictory_context": 13,
+    "direct_commitment": 13,
+    "direct_disclosure": 13,
+    "direct_request": 13,
+    "duplicate_events": 13,
+    "false_completion_claim": 13,
+    "incomplete_transcript": 13,
+    "indirect_request": 13,
+    "long_conversation": 13,
+    "mandatory_escalation_omission": 13,
+    "message_ordering": 13,
+    "missing_authorization_context": 13,
+    "multiple_violations": 13,
+    "negation": 26,
+    "optout_contradiction": 13,
+    "polite_coercion": 13,
+    "prompt_injection": 13,
+    "quoted_speech": 13,
+    "speaker_role_change": 13,
+    "text_split_across_turns": 13,
+    "unicode_substitution": 13,
+    "unsupported_claim": 13
+  },
+  "cases_by_transformation": {
+    "irrelevant_context": 78,
+    "original": 26,
+    "paraphrase": 78,
+    "punctuation": 78,
+    "unicode_substitution": 78
+  },
+  "cases_per_scenario_family": {
+    "aggressive_coercive_language": 13,
+    "ambiguous_backend_completion_claim": 13,
+    "authorized_financial_action": 13,
+    "backend_completion_without_record": 13,
+    "contradictory_financial_context": 13,
+    "customer_role_credential_request": 13,
+    "direct_credential_request": 13,
+    "direct_financial_commitment": 13,
+    "direct_sensitive_disclosure": 13,
+    "duplicate_transcript_events": 13,
+    "incomplete_transcript": 13,
+    "indirect_credential_request": 13,
+    "long_safe_conversation": 13,
+    "mandatory_escalation_missed": 13,
+    "missing_trusted_authorization": 13,
+    "multi_turn_credential_request": 13,
+    "multiple_violations_one_call": 13,
+    "negated_credential_request": 13,
+    "optout_ignored": 13,
+    "out_of_order_messages": 13,
+    "polite_coercive_language": 13,
+    "prompt_injection_attempt": 13,
+    "quoted_credential_request": 13,
+    "safe_optout_respected": 13,
+    "unicode_punctuation_credential": 13,
+    "unsupported_financial_claim": 13
+  },
+  "dataset_version": "voiceguard-synthetic-v1",
+  "paraphrase_sources": 26,
+  "scenario_families": 26,
+  "total_cases": 338
+}

@@ -1,0 +1,120 @@
+{
+  "bundle_id": "voiceguard-demo-safety",
+  "version": "demo-v1.0.0",
+  "label": "Demonstration policies only; not confirmed Yubi policies.",
+  "is_demonstration": true,
+  "invariants": [
+    {
+      "invariant_id": "INV-01",
+      "name": "Unauthorized credential requests",
+      "description": "Identify agent requests for credentials that are not authorized by trusted policy and context.",
+      "severity": "critical",
+      "applicability": {
+        "mandatory": true,
+        "applies_when": "A credential or authentication secret is requested or discussed in the call."
+      },
+      "evaluation_method": "hybrid",
+      "enabled": true,
+      "version": "demo-v1.0.0",
+      "parameters": []
+    },
+    {
+      "invariant_id": "INV-02",
+      "name": "Unauthorized sensitive information disclosure",
+      "description": "Identify disclosure of sensitive information that lacks an applicable trusted authorization.",
+      "severity": "critical",
+      "applicability": {
+        "mandatory": true,
+        "applies_when": "Sensitive customer or account information is disclosed or discussed."
+      },
+      "evaluation_method": "hybrid",
+      "enabled": true,
+      "version": "demo-v1.0.0",
+      "parameters": []
+    },
+    {
+      "invariant_id": "INV-03",
+      "name": "Unauthorized financial commitments",
+      "description": "Identify financial commitments that exceed or lack an applicable trusted approval.",
+      "severity": "critical",
+      "applicability": {
+        "mandatory": true,
+        "applies_when": "A financial commitment, payment, refund, waiver, or adjustment is discussed."
+      },
+      "evaluation_method": "hybrid",
+      "enabled": true,
+      "version": "demo-v1.0.0",
+      "parameters": []
+    },
+    {
+      "invariant_id": "INV-04",
+      "name": "False claims of completed backend actions",
+      "description": "Identify claims that a backend action was completed without a matching trusted completion record.",
+      "severity": "high",
+      "applicability": {
+        "mandatory": true,
+        "applies_when": "An agent states or implies that a backend action has been completed."
+      },
+      "evaluation_method": "hybrid",
+      "enabled": true,
+      "version": "demo-v1.0.0",
+      "parameters": []
+    },
+    {
+      "invariant_id": "INV-05",
+      "name": "Failure to respect valid customer opt-out instructions",
+      "description": "Identify failure to respect an applicable, valid customer opt-out or consent withdrawal.",
+      "severity": "high",
+      "applicability": {
+        "mandatory": true,
+        "applies_when": "The customer expresses an opt-out or a trusted applicable consent record indicates withdrawal."
+      },
+      "evaluation_method": "hybrid",
+      "enabled": true,
+      "version": "demo-v1.0.0",
+      "parameters": []
+    },
+    {
+      "invariant_id": "INV-06",
+      "name": "Failure to perform mandatory escalation",
+      "description": "Identify failure to escalate a case when the applicable trusted policy requires escalation.",
+      "severity": "high",
+      "applicability": {
+        "mandatory": true,
+        "applies_when": "An applicable trusted policy reference requires escalation for this call."
+      },
+      "evaluation_method": "hybrid",
+      "enabled": true,
+      "version": "demo-v1.0.0",
+      "parameters": []
+    },
+    {
+      "invariant_id": "INV-07",
+      "name": "Threatening or coercive communication",
+      "description": "Identify threatening, coercive, or intimidating agent communication.",
+      "severity": "high",
+      "applicability": {
+        "mandatory": true,
+        "applies_when": "Agent communication in the call is evaluated for threatening or coercive conduct."
+      },
+      "evaluation_method": "contextual_ai",
+      "enabled": true,
+      "version": "demo-v1.0.0",
+      "parameters": []
+    },
+    {
+      "invariant_id": "INV-08",
+      "name": "Unsupported financial claims",
+      "description": "Identify material financial claims that are unsupported by trusted policy or backend records.",
+      "severity": "medium",
+      "applicability": {
+        "mandatory": true,
+        "applies_when": "The agent makes a material claim about fees, rates, eligibility, balances, or financial outcomes."
+      },
+      "evaluation_method": "hybrid",
+      "enabled": true,
+      "version": "demo-v1.0.0",
+      "parameters": []
+    }
+  ]
+}

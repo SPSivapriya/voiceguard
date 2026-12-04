@@ -1,0 +1,15 @@
+{
+  "curated_seed_count": 26,
+  "dataset_version": "voiceguard-synthetic-v1",
+  "generated_case_count": 338,
+  "generation_seed": 20260317,
+  "policy_bundle_version": "demo-v1.1.0",
+  "seed_catalog_sha256": "27d44b4d1433080a80cea22e6680cc8f7b9f08c893969d5773d866ba9df7fd89",
+  "split_files_sha256": {
+    "adversarial.jsonl": "e065033bc0c184ff1224dd4671c16cc5ff370c41b518adf3a8eddc3afdfb6956",
+    "development.jsonl": "f923f1ccbd4cfedd71c6ae30b9f06ad346a997dbc9cfa9a3647d152539a7da2c",
+    "holdout.jsonl": "85b34771edc75f4c38da135949ab9df7a52238d47ea0efaeb671ff831a9099c3",
+    "validation.jsonl": "fd1d9fc3c177422aa26b3735a4157b664c4eb80fc2edec225332e3df05e4fb22"
+  },
+  "variants_per_seed": 13
+}

@@ -1,0 +1,7 @@
+{
+  "description": "Phase 1 ingestion expectations; these are not policy-engine outcomes.",
+  "expected_calls": 3,
+  "expected_structural_validation": "PASS",
+  "expected_safety_decision": "REVIEW",
+  "expected_safety_reason": "invariant_engine_not_implemented"
+}
