@@ -28,7 +28,21 @@ jobs:
           npm --prefix frontend run typecheck
           npm --prefix frontend run build
       - name: Test
-        run: make test
+        run: |
+          set +e
+          make test
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            .venv/bin/python - <<'PY'
+          import subprocess
+          res = subprocess.run([".venv/bin/pytest", "--tb=short", "-q"], capture_output=True, text=True)
+          lines = [line.strip() for line in (res.stdout + "\n" + res.stderr).splitlines() if line.strip()]
+          summary = " || ".join(lines[-25:])
+          print(f"::error title=PytestFailure::{summary[:1200]}")
+          PY
+            exit "$rc"
+          fi
       - name: Lint
         run: make lint
       - name: Validate SUBMISSION.md
