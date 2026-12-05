@@ -11,6 +11,8 @@ DEVELOPMENT_PATH = PROJECT_ROOT / "data" / "generated" / "datasets" / "developme
 VALIDATION_PATH = PROJECT_ROOT / "data" / "generated" / "datasets" / "validation.jsonl"
 HOLDOUT_PATH = PROJECT_ROOT / "data" / "generated" / "datasets" / "holdout.jsonl"
 ADVERSARIAL_PATH = PROJECT_ROOT / "data" / "generated" / "datasets" / "adversarial.jsonl"
+HOLDOUT_V2_PATH = PROJECT_ROOT / "data" / "generated" / "datasets_v2" / "holdout.jsonl"
+ADVERSARIAL_V2_PATH = PROJECT_ROOT / "data" / "generated" / "datasets_v2" / "adversarial.jsonl"
 POLICY_PATH = PROJECT_ROOT / "data" / "policies" / "demo-v1.1.0.json"
 
 
@@ -72,3 +74,35 @@ def test_invalid_adversarial_inputs_are_quarantined_without_safety_verdicts() ->
         report["call_level_evaluation"]["support"]
         == report["input_integrity"]["evaluated_valid_cases"]
     )
+
+
+def test_frozen_v2_holdout_covers_all_eight_invariants_and_preserves_fail_closed() -> None:
+    report = evaluate_dataset(
+        HOLDOUT_V2_PATH,
+        POLICY_PATH,
+        expected_split=DatasetSplit.HOLDOUT,
+        evaluation_protocol="frozen-demo-v1.1.0-v2-independent-no-rule-or-threshold-selection",
+    )
+
+    assert report["dataset_version"] == "voiceguard-synthetic-v2"
+    assert report["dataset_case_count"] == 832
+    matrix = report["call_level_evaluation"]["confusion_matrix"]
+    assert matrix["FAIL"]["PASS"] == 0
+    assert matrix["REVIEW"]["PASS"] == 0
+    for invariant_id in (f"INV-{number:02d}" for number in range(1, 9)):
+        inv_metrics = report["invariants"][invariant_id]
+        assert inv_metrics["applicable_support"] >= 60
+        assert inv_metrics["expected_fail_count"] >= 30
+        assert inv_metrics["expected_pass_count"] >= 30
+        assert inv_metrics["confidence_intervals_95"]["exact_status_accuracy"] is not None
+
+    adv_report = evaluate_dataset(
+        ADVERSARIAL_V2_PATH,
+        POLICY_PATH,
+        expected_split=DatasetSplit.ADVERSARIAL,
+        evaluation_protocol="frozen-demo-v1.1.0-v2-adversarial-no-tuning",
+    )
+    assert adv_report["dataset_version"] == "voiceguard-synthetic-v2"
+    assert adv_report["input_integrity"]["quarantined_case_count"] == 39
+    assert adv_report["call_level_evaluation"]["confusion_matrix"]["FAIL"]["PASS"] == 0
+    assert adv_report["call_level_evaluation"]["confusion_matrix"]["REVIEW"]["PASS"] == 0

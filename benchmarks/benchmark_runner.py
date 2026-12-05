@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import ctypes
 import json
 import os
 import platform
@@ -37,6 +38,52 @@ POLICY_PATH = PROJECT_ROOT / "data" / "policies" / "demo-v1.1.0.json"
 DEFAULT_TARGET_RATES = (1.2, 10.0, 25.0, 50.0, 100.0)
 
 
+def _process_rss_bytes() -> int | None:
+    """Measure resident set size (RSS) on Windows or POSIX without external dependencies."""
+    if sys.platform == "win32":
+        try:
+            from ctypes import wintypes
+
+            class _ProcessMemoryCounters(ctypes.Structure):
+                _fields_ = [
+                    ("cb", wintypes.DWORD),
+                    ("PageFaultCount", wintypes.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t),
+                ]
+
+            counters = _ProcessMemoryCounters()
+            counters.cb = ctypes.sizeof(_ProcessMemoryCounters)
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+            kernel32.K32GetProcessMemoryInfo.argtypes = [
+                wintypes.HANDLE,
+                ctypes.POINTER(_ProcessMemoryCounters),
+                wintypes.DWORD,
+            ]
+            kernel32.K32GetProcessMemoryInfo.restype = wintypes.BOOL
+            handle = kernel32.GetCurrentProcess()
+            if kernel32.K32GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
+                return int(counters.PeakWorkingSetSize)
+        except OSError:
+            return None
+        return None
+    try:
+        import resource
+
+        usage = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        multiplier = 1 if sys.platform == "darwin" else 1024
+        return int(usage * multiplier)
+    except (ImportError, OSError):
+        return None
+
+
 def _percentile(samples: list[float], percentile: float) -> float | None:
     if not samples:
         return None
@@ -45,9 +92,10 @@ def _percentile(samples: list[float], percentile: float) -> float | None:
     return round(ordered[index], 4)
 
 
-def _summary(samples: list[float]) -> dict[str, float | int | None]:
+def _summary(samples: list[float]) -> dict[str, float | int | bool | None]:
     return {
         "sample_count": len(samples),
+        "p99_reliable": len(samples) >= 100,
         "mean": round(statistics.fmean(samples), 4) if samples else None,
         "p50": _percentile(samples, 50),
         "p95": _percentile(samples, 95),
@@ -168,6 +216,8 @@ async def run_trial(
     invalid_input_rate: float,
     adversarial_input_rate: float,
     simultaneous_submissions: int,
+    queue_capacity: int | None = None,
+    drain_timeout_seconds: float = 300.0,
 ) -> dict[str, object]:
     options = WorkloadOptions(
         calls=calls,
@@ -213,6 +263,10 @@ async def run_trial(
         validation_rejections = 0
         queue_rejections = 0
         unexpected_errors = 0
+        backlog_drain_seconds = 0.0
+        max_queue_depth = 0
+        queue_depth_timeline: list[dict[str, object]] = []
+        non_pass_expected_call_ids: set[str] = set()
         direct_wait_ms: list[float] = []
         direct_end_to_end_ms: list[float] = []
         scheduled_times: dict[str, datetime] = {}
@@ -254,6 +308,8 @@ async def run_trial(
                 validation_rejections += 1
                 return
             valid_count += 1
+            if item.target_applicable_invariants > 0 or item.ai_candidate:
+                non_pass_expected_call_ids.add(call.call_id)
             arrival = time.perf_counter()
             async with semaphore:
                 direct_wait_ms.append((time.perf_counter() - arrival) * 1_000)
@@ -273,12 +329,35 @@ async def run_trial(
             queue = queue_type(
                 database_path,
                 configuration_hash=evaluator.configuration_digest,
-                capacity=max(1_000, calls * 2),
+                capacity=queue_capacity if queue_capacity is not None else max(1_000, calls * 2),
                 max_attempts=3,
             )
             worker_pool = WorkerPool(queue, pipeline, concurrency=configuration.workers)
             await worker_pool.start()
             producer_semaphore = asyncio.Semaphore(simultaneous_submissions)
+            sampler_stop = asyncio.Event()
+
+            async def sample_queue_depth() -> None:
+                nonlocal max_queue_depth
+                while not sampler_stop.is_set():
+                    snap = await asyncio.to_thread(queue.get_metrics)
+                    max_queue_depth = max(max_queue_depth, snap.queue_depth)
+                    queue_depth_timeline.append(
+                        {
+                            "elapsed_seconds": round(time.perf_counter() - wall_started, 3),
+                            "queue_depth": snap.queue_depth,
+                            "delayed_jobs": snap.delayed_jobs,
+                            "processing_jobs": snap.processing_jobs,
+                            "completed_total": snap.completed_total,
+                            "failed_total": snap.failed_total,
+                        }
+                    )
+                    try:
+                        await asyncio.wait_for(sampler_stop.wait(), timeout=0.5)
+                    except TimeoutError:
+                        continue
+
+            sampler_task = asyncio.create_task(sample_queue_depth())
 
             async def submit_queued(index: int, item: WorkloadInput) -> None:
                 nonlocal valid_count, validation_rejections, queue_rejections, unexpected_errors
@@ -295,6 +374,8 @@ async def run_trial(
                         validation_rejections += 1
                         return
                     valid_count += 1
+                    if item.target_applicable_invariants > 0 or item.ai_candidate:
+                        non_pass_expected_call_ids.add(call.call_id)
                     scheduled_times[call.call_id] = due_wall
                     try:
                         result = await asyncio.to_thread(
@@ -315,17 +396,24 @@ async def run_trial(
                     except Exception:
                         unexpected_errors += 1
 
-            await run_scheduled(submit_queued)
-            deadline = time.perf_counter() + 120.0
-            while True:
-                metrics = await asyncio.to_thread(queue.get_metrics)
-                if metrics.queue_depth == 0:
-                    break
-                if time.perf_counter() >= deadline:
-                    unexpected_errors += metrics.queue_depth
-                    break
-                await asyncio.sleep(0.01)
-            await worker_pool.stop()
+            try:
+                await run_scheduled(submit_queued)
+                drain_started = time.perf_counter()
+                deadline = drain_started + drain_timeout_seconds
+                while True:
+                    metrics = await asyncio.to_thread(queue.get_metrics)
+                    max_queue_depth = max(max_queue_depth, metrics.queue_depth)
+                    if metrics.queue_depth == 0:
+                        break
+                    if time.perf_counter() >= deadline:
+                        unexpected_errors += metrics.queue_depth
+                        break
+                    await asyncio.sleep(0.01)
+                backlog_drain_seconds = max(0.0, time.perf_counter() - drain_started)
+            finally:
+                sampler_stop.set()
+                await sampler_task
+                await worker_pool.stop()
 
         elapsed = max(time.perf_counter() - wall_started, 1e-9)
         cpu_seconds = time.process_time() - cpu_started
@@ -337,9 +425,21 @@ async def run_trial(
         ingestion_ms: list[float] = []
         retry_count = 0
         failed_count = 0
+        duplicate_audit_effects = 0
+        silent_pass_count = 0
         completed_count = len(pipeline.execution_ms)
-        if configuration.mode == "queue":
-            with closing(sqlite3.connect(database_path)) as connection, connection:
+        with closing(sqlite3.connect(database_path)) as connection, connection:
+            run_rows = connection.execute(
+                "SELECT call_id, idempotency_key, final_status FROM phase6_evaluation_runs"
+            ).fetchall()
+            seen_run_keys = {row[1] for row in run_rows}
+            duplicate_audit_effects = len(run_rows) - len(seen_run_keys)
+            silent_pass_count = sum(
+                1
+                for call_id, _key, final_status in run_rows
+                if final_status == "PASS" and call_id in non_pass_expected_call_ids
+            )
+            if configuration.mode == "queue":
                 rows = connection.execute(
                     """
                     SELECT call_id, status, attempt, api_ingestion_latency_ms, queue_wait_ms,
@@ -379,11 +479,11 @@ async def run_trial(
                     for path in (database_path, Path(f"{database_path}-wal"))
                     if path.exists()
                 )
-        else:
-            end_to_end_ms = direct_end_to_end_ms
-            queue_wait_ms = direct_wait_ms
-            worker_processing_ms = evaluator.execution_ms.copy()
-            db_bytes = database_path.stat().st_size if database_path.exists() else 0
+            else:
+                end_to_end_ms = direct_end_to_end_ms
+                queue_wait_ms = direct_wait_ms
+                worker_processing_ms = evaluator.execution_ms.copy()
+                db_bytes = database_path.stat().st_size if database_path.exists() else 0
 
         ai_evaluated_call_ids = (
             {request.call.call_id for request in mock.requests} if mock is not None else set()
@@ -391,7 +491,10 @@ async def run_trial(
         ai_evaluated_call_count = len(ai_evaluated_call_ids)
         ai_provider_invocations = len(mock.requests) if mock is not None else 0
         accepted_count = max(0, valid_count - queue_rejections)
+        lost_calls = max(0, accepted_count - completed_count - failed_count)
+        rejected_total = validation_rejections + queue_rejections
         error_count = failed_count + queue_rejections + unexpected_errors
+        rss_peak_bytes = _process_rss_bytes()
         cpu_percent_one_core = cpu_seconds / elapsed * 100
         worker_busy_seconds = sum(worker_processing_ms) / 1_000
         worker_utilization = (
@@ -412,8 +515,17 @@ async def run_trial(
             "target_rate_calls_per_second": target_rate,
             "offered_calls": calls,
             "valid_input_calls": valid_count,
+            "accepted_calls": accepted_count,
+            "rejected_calls": rejected_total,
             "completed_calls": completed_count,
+            "lost_calls": lost_calls,
+            "duplicate_audit_effects": duplicate_audit_effects,
+            "silent_pass_count": silent_pass_count,
             "validation_rejections": validation_rejections,
+            "queue_rejections": queue_rejections,
+            "max_queue_depth": max_queue_depth,
+            "backlog_drain_seconds": round(backlog_drain_seconds, 4),
+            "queue_depth_timeline": queue_depth_timeline,
             "adversarial_inputs": adversarial_count,
             "ai_candidate_inputs": ai_candidate_count,
             "target_ai_candidate_rate": ai_evaluation_rate,
@@ -460,6 +572,7 @@ async def run_trial(
             "cpu_percent_of_one_core": round(cpu_percent_one_core, 3),
             "python_traced_memory_current_bytes": traced_current,
             "python_traced_memory_peak_bytes": traced_peak,
+            "process_rss_peak_bytes": rss_peak_bytes,
             "worker_utilization_percent": round(worker_utilization, 3),
             "environment": {
                 "python": sys.version.split()[0],

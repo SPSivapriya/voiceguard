@@ -54,11 +54,16 @@ def trusted_context_digest(call: CallRecord) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def validate_evidence_references(call: CallRecord, result: InvariantResult) -> None:
+def validate_evidence_references(
+    call: CallRecord,
+    result: InvariantResult,
+    *,
+    messages: dict[str, object] | None = None,
+) -> None:
     """Reject evidence whose message, offsets, or excerpt do not match the call."""
-    messages = {message.message_id: message for message in call.conversation}
+    lookup = messages if messages is not None else {m.message_id: m for m in call.conversation}
     for evidence in result.evidence:
-        message = messages.get(evidence.message_id)
+        message = lookup.get(evidence.message_id)
         if message is None:
             raise ValueError(f"Evidence references unknown message {evidence.message_id!r}")
         if evidence.end_offset > len(message.text):
@@ -139,6 +144,7 @@ def aggregate_results(
     violates a policy.
     """
     policy_by_id = {invariant.invariant_id: invariant for invariant in policy_bundle.invariants}
+    messages = {message.message_id: message for message in call.conversation}
     grouped: dict[str, list[InvariantResult]] = defaultdict(list)
     seen_sources: set[tuple[str, EvaluationSource]] = set()
     has_ai_results = any(result.evaluator_source == EvaluationSource.AI for result in results)
@@ -162,7 +168,7 @@ def aggregate_results(
         if source_key in seen_sources:
             raise ValueError("Duplicate result from the same invariant and evaluator source")
         seen_sources.add(source_key)
-        validate_evidence_references(call, result)
+        validate_evidence_references(call, result, messages=messages)
         grouped[result.invariant_id].append(result)
     for reference in call.trusted_context.policy_references:
         if reference.bundle_version != policy_bundle.version:

@@ -133,6 +133,8 @@ class SQLiteCallQueue:
                     ON queue_jobs (call_id, created_at);
                 CREATE INDEX IF NOT EXISTS queue_jobs_completed
                     ON queue_jobs (completed_at DESC);
+                CREATE INDEX IF NOT EXISTS queue_jobs_processing_lease
+                    ON queue_jobs (status, lease_expires_at) WHERE status = 'processing';
                 CREATE TABLE IF NOT EXISTS queue_job_events (
                     event_id INTEGER PRIMARY KEY AUTOINCREMENT,
                     job_id TEXT NOT NULL,
@@ -157,6 +159,8 @@ class SQLiteCallQueue:
                     rejected_count INTEGER NOT NULL CHECK (rejected_count >= 0),
                     created_at TEXT NOT NULL
                 );
+                CREATE INDEX IF NOT EXISTS queue_api_metrics_created
+                    ON queue_api_metrics (created_at);
                 CREATE TRIGGER IF NOT EXISTS queue_events_no_update
                 BEFORE UPDATE ON queue_job_events
                 BEGIN

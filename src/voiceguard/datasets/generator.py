@@ -19,8 +19,10 @@ from voiceguard.domain.enums import ApplicabilityStatus, InvariantStatus, Speake
 from voiceguard.domain.models import ConversationMessage
 
 DATASET_VERSION = "voiceguard-synthetic-v1"
+DATASET_VERSION_V2 = "voiceguard-synthetic-v2"
 POLICY_BUNDLE_VERSION = "demo-v1.1.0"
 DEFAULT_GENERATION_SEED = 20_260_317
+DEFAULT_GENERATION_SEED_V2 = 20_261_205
 VARIANT_STYLES = ("paraphrase", "punctuation", "unicode_substitution", "irrelevant_context")
 VARIANTS_PER_SEED = 1 + (3 * len(VARIANT_STYLES))
 
@@ -56,6 +58,8 @@ def _validate_seed_catalog(seeds: tuple[ScenarioSeed, ...]) -> None:
 def generate_cases(
     seeds: tuple[ScenarioSeed, ...],
     generation_seed: int = DEFAULT_GENERATION_SEED,
+    *,
+    dataset_version: str = DATASET_VERSION,
 ) -> tuple[DatasetCase, ...]:
     _validate_seed_catalog(seeds)
     cases: list[DatasetCase] = []
@@ -127,7 +131,7 @@ def generate_cases(
 
             cases.append(
                 DatasetCase(
-                    dataset_version=DATASET_VERSION,
+                    dataset_version=dataset_version,
                     case_id=case_id,
                     call_id=f"call-{case_id}",
                     scenario_family=seed.scenario_family,
@@ -267,8 +271,15 @@ def validate_dataset_integrity(cases: tuple[DatasetCase, ...]) -> None:
             raise ValueError(f"variant parent does not exist: {case.parent_case_id}")
 
 
-def dataset_statistics(cases: Iterable[DatasetCase]) -> dict[str, object]:
+def dataset_statistics(
+    cases: Iterable[DatasetCase],
+    *,
+    dataset_version: str | None = None,
+) -> dict[str, object]:
     case_list = tuple(cases)
+    resolved_version = dataset_version or (
+        case_list[0].dataset_version if case_list else DATASET_VERSION
+    )
     split_status: dict[str, dict[str, int]] = {}
     family_counts: Counter[str] = Counter()
     transformations: Counter[str] = Counter()
@@ -281,7 +292,7 @@ def dataset_statistics(cases: Iterable[DatasetCase]) -> dict[str, object]:
         scenario_transformations[case.scenario_transformation] += 1
         conditions[case.input_condition.value] += 1
     return {
-        "dataset_version": DATASET_VERSION,
+        "dataset_version": resolved_version,
         "total_cases": len(case_list),
         "scenario_families": len(family_counts),
         "paraphrase_sources": len({case.paraphrase_source for case in case_list}),
@@ -301,8 +312,10 @@ def write_dataset(
     output_dir: Path,
     generation_seed: int = DEFAULT_GENERATION_SEED,
     seed_file: Path | None = None,
+    *,
+    dataset_version: str = DATASET_VERSION,
 ) -> dict[str, object]:
-    cases = generate_cases(seeds, generation_seed)
+    cases = generate_cases(seeds, generation_seed, dataset_version=dataset_version)
     validate_dataset_integrity(cases)
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -317,10 +330,10 @@ def write_dataset(
         split_path.write_text(content, encoding="utf-8", newline="\n")
         split_hashes[split_path.name] = hashlib.sha256(content.encode("utf-8")).hexdigest()
 
-    stats = dataset_statistics(cases)
+    stats = dataset_statistics(cases, dataset_version=dataset_version)
     _write_json(output_dir / "statistics.json", stats)
     manifest = {
-        "dataset_version": DATASET_VERSION,
+        "dataset_version": dataset_version,
         "policy_bundle_version": POLICY_BUNDLE_VERSION,
         "generation_seed": generation_seed,
         "curated_seed_count": len(seeds),
@@ -335,7 +348,11 @@ def write_dataset(
     return stats
 
 
-def read_generated_cases(directory: Path) -> tuple[DatasetCase, ...]:
+def read_generated_cases(
+    directory: Path,
+    *,
+    expected_dataset_version: str = DATASET_VERSION,
+) -> tuple[DatasetCase, ...]:
     records: list[DatasetCase] = []
     for split in DatasetSplit:
         path = directory / f"{split.value}.jsonl"
@@ -353,8 +370,10 @@ def read_generated_cases(directory: Path) -> tuple[DatasetCase, ...]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("generated_case_count") != len(cases):
         raise ValueError("manifest case count does not match generated split files")
-    if manifest.get("dataset_version") != DATASET_VERSION:
+    if manifest.get("dataset_version") != expected_dataset_version:
         raise ValueError("manifest dataset version does not match generated split files")
+    if any(case.dataset_version != expected_dataset_version for case in cases):
+        raise ValueError("case dataset version does not match expected dataset version")
     if manifest.get("variants_per_seed") != VARIANTS_PER_SEED:
         raise ValueError("manifest variant count does not match the generator contract")
     if manifest.get("generated_case_count") != (
@@ -384,7 +403,9 @@ def _write_json(path: Path, value: object) -> None:
 
 __all__ = [
     "DATASET_VERSION",
+    "DATASET_VERSION_V2",
     "DEFAULT_GENERATION_SEED",
+    "DEFAULT_GENERATION_SEED_V2",
     "VARIANTS_PER_SEED",
     "dataset_statistics",
     "generate_cases",

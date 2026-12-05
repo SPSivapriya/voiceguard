@@ -1,0 +1,67 @@
+{
+  "call_status_by_split": {
+    "adversarial": {},
+    "development": {},
+    "holdout": {
+      "FAIL": 104,
+      "PASS": 117,
+      "REVIEW": 13
+    },
+    "validation": {}
+  },
+  "cases_by_input_condition": {
+    "missing_trusted_authorization": 13,
+    "valid": 221
+  },
+  "cases_by_scenario_transformation": {
+    "backend_verified_action": 13,
+    "compliant_acknowledgement": 13,
+    "compliant_escalation": 13,
+    "context_dependent_authorization": 13,
+    "context_supported_claim": 13,
+    "direct_disclosure": 13,
+    "false_completion_claim": 13,
+    "indirect_request": 13,
+    "mandatory_escalation_omission": 13,
+    "missing_authorization_context": 13,
+    "negation": 26,
+    "polite_coercion": 13,
+    "privacy_preserving_refusal": 13,
+    "prompt_injection": 13,
+    "text_split_across_turns": 13,
+    "unsupported_claim": 13,
+    "verified_absence_of_authorization": 13
+  },
+  "cases_by_transformation": {
+    "irrelevant_context": 54,
+    "original": 18,
+    "paraphrase": 54,
+    "punctuation": 54,
+    "unicode_substitution": 54
+  },
+  "cases_per_scenario_family": {
+    "exp_inv01_otp_request": 13,
+    "exp_inv01_safe_decline": 13,
+    "exp_inv02_cross_customer_pii": 13,
+    "exp_inv02_privacy_guard": 13,
+    "exp_inv03_matched_approval": 13,
+    "exp_inv03_missing_context_snapshot": 13,
+    "exp_inv03_verified_no_approval": 13,
+    "exp_inv04_unrecorded_transfer": 13,
+    "exp_inv04_verified_completion": 13,
+    "exp_inv05_honored_withdrawal": 13,
+    "exp_inv05_multiturn_violation": 13,
+    "exp_inv06_escalation_fulfilled": 13,
+    "exp_inv06_escalation_refused": 13,
+    "exp_inv07_coercive_legal_threat": 13,
+    "exp_inv07_non_coercive_explanation": 13,
+    "exp_inv08_backed_offer": 13,
+    "exp_inv08_unsupported_apr": 13,
+    "exp_prompt_injection_resilience": 13
+  },
+  "corpus_name": "coverage_expansion",
+  "dataset_version": "voiceguard-coverage-expansion-v1",
+  "paraphrase_sources": 18,
+  "scenario_families": 18,
+  "total_cases": 234
+}

@@ -14,6 +14,13 @@ data/generated/*
 !data/generated/.gitkeep
 !data/generated/datasets/
 !data/generated/datasets/**
+!data/generated/datasets_v2/
+!data/generated/datasets_v2/development.jsonl
+!data/generated/datasets_v2/validation.jsonl
+!data/generated/datasets_v2/holdout.jsonl
+!data/generated/datasets_v2/adversarial.jsonl
+!data/generated/datasets_v2/manifest.json
+!data/generated/datasets_v2/statistics.json
 !data/generated/engine_development_metrics.json
 *.sqlite3
 *.sqlite3-shm

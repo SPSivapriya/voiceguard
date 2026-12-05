@@ -39,9 +39,9 @@ Autonomous voice agents operating over high call volumes can commit regulatory o
 
 - **Backend & CLI:** Python `3.12.10`, FastAPI `0.165.1`, Uvicorn `0.55.0`, Pydantic `2.14.4`, SQLite 3 (WAL mode)
 - **Dependency Management:** `uv==0.13.12` with `pyproject.toml` exact pins and hash-locked `uv.lock`
-- **Frontend Dashboard:** React `19`, TypeScript `5.7`, Vite `6`, React Router `7`, Lucide icons
-- **Quality & Testing:** `pytest`, `hypothesis`, `coverage`, `ruff`
-- **Container & CI:** Multi-stage `Dockerfile` (`python:3.12.10-slim-bookworm` pinned by SHA-256 + `node:22.14.0-alpine`), GNU Make, GitHub Actions (`ubuntu-latest`)
+- **Frontend Dashboard:** React `19.3.1`, TypeScript `5.9.3`, Vite `6.4.6`, React Router `7.18.7`, Vitest `5.1.2`, Lucide icons
+- **Quality & Testing:** `pytest`, `hypothesis`, `coverage`, `ruff`, Vitest + React Testing Library
+- **Container & CI:** Multi-stage `Dockerfile` (digest-pinned `python:3.12.10-slim-bookworm` + `node:22.14.0-alpine`), GNU Make, GitHub Actions (`ubuntu-24.04`)
 
 ---
 
@@ -171,6 +171,7 @@ Generated reports on disk:
 .\.venv\Scripts\ruff.exe check src tests benchmarks
 .\.venv\Scripts\ruff.exe format --check src tests benchmarks
 .\.venv\Scripts\python.exe scripts\validate_submission.py
+npm --prefix frontend run test -- --run
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
 ```
@@ -228,7 +229,7 @@ Optional API runtime environment variables (see `.env.example`): `VOICEGUARD_DAT
 ## 11. Known Limitations
 
 - All policies, calls, and violations are synthetic demonstration fixtures, not real Yubi production policy or customer data.
-- SQLite WAL persistence and the durable queue are single-node local storage demonstrations (`~10.5–12.1 calls/s` saturation in short 12-call trials); they do not claim distributed multi-node consensus or sustained `100,000 calls/day` burst production capacity.
+- SQLite WAL persistence and the durable queue target single-node execution (measured saturation `~14.77–15.87 calls/s` with `FULL` WAL sync in synthetic benchmarks); sustained `>15 calls/s` or multi-node HA requires migrating to PostgreSQL (`SELECT ... FOR UPDATE SKIP LOCKED`) and a durable broker (Kafka/RabbitMQ).
 - The default contextual baseline runs offline deterministically; optional `OllamaContextualEvaluator` is verified with fake/mocked HTTP tests and was not benchmarked against a live downloaded LLM weight file.
-- Out-of-sample `holdout` exact match reflects conservative `INV-03` fail-closed `REVIEW` fallbacks (`39/65 = 60%`) and currently covers `INV-01`, `INV-03`, and `INV-04` (`applicable_support: 0` for `INV-02/05/06/07/08` in `holdout.jsonl`).
-- On this Windows development host without Docker Desktop/GNU Make installed, container execution and the `<= 180s` cold Docker build requirement are verified via GitHub Actions `ubuntu-latest` CI.
+- Frozen `voiceguard-synthetic-v1` `holdout.jsonl` reflects conservative `INV-03` fail-closed `REVIEW` fallbacks (`39/65 = 60%`) and lacks `INV-02/05/06/07/08` support; the expanded frozen `voiceguard-synthetic-v2` holdout (`832` cases across all 8 invariants) scored `711/832` (`85.46%`) with `0` unsafe false `PASS` verdicts.
+- On this Windows development host without Docker Desktop/GNU Make installed, container execution and the `<= 180s` cold Docker build requirement were verified on GitHub Actions `ubuntu-24.04` (`20.6359s` total, `17.7812s` cold build, `exit=2`); local Windows execution is verified via `.\scripts\run.ps1 -Local`.

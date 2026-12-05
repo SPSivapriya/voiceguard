@@ -20,12 +20,20 @@ _METRIC_PATHS: dict[str, tuple[str, ...]] = {
     "verification_p95_ms": ("verification_execution_ms", "p95"),
     "pipeline_execution_p95_ms": ("pipeline_execution_ms", "p95"),
     "end_to_end_p95_ms": ("latency_ms", "p95"),
+    "accepted_calls": ("accepted_calls",),
+    "rejected_calls": ("rejected_calls",),
+    "lost_calls": ("lost_calls",),
+    "duplicate_audit_effects": ("duplicate_audit_effects",),
+    "silent_pass_count": ("silent_pass_count",),
+    "max_queue_depth": ("max_queue_depth",),
+    "backlog_drain_seconds": ("backlog_drain_seconds",),
     "error_count": ("error_count",),
     "error_rate": ("error_rate",),
     "retry_count": ("retry_count",),
     "retry_rate": ("retry_rate",),
     "cpu_percent_of_one_core": ("cpu_percent_of_one_core",),
     "python_traced_memory_peak_bytes": ("python_traced_memory_peak_bytes",),
+    "process_rss_peak_bytes": ("process_rss_peak_bytes",),
     "database_persisted_audits_per_second": ("database_persisted_audits_per_second",),
     "database_bytes_per_second": ("database_bytes_per_second",),
     "worker_utilization_percent": ("worker_utilization_percent",),
@@ -95,11 +103,19 @@ def process_results(raw_path: Path, report_directory: Path) -> dict[str, Any]:
     summaries: list[dict[str, Any]] = []
     for (configuration, target_rate), trials in sorted(groups.items(), key=lambda item: item[0][1]):
         metrics = {name: _aggregate(trials, name) for name in _METRIC_PATHS}
+        sample_counts = [
+            int(trial["latency_ms"].get("sample_count") or 0)
+            for trial in trials
+            if isinstance(trial.get("latency_ms"), dict)
+        ]
+        p99_reliable = bool(sample_counts) and min(sample_counts) >= 100
         summaries.append(
             {
                 "configuration": configuration,
                 "target_rate_calls_per_second": target_rate,
                 "trial_count": len(trials),
+                "p99_reliable": p99_reliable,
+                "min_latency_sample_count": min(sample_counts) if sample_counts else None,
                 "paired_seeds": [
                     trial["paired_seed"]
                     for trial in sorted(trials, key=lambda row: row["repetition"])
@@ -236,44 +252,57 @@ def _render_markdown(report: dict[str, Any]) -> str:
         "(calculation only)",
         "",
         "| Configuration | Offered calls/sec | Median completed/sec | "
-        "Median P95 latency (ms) | Median P95 queue wait (ms) | "
-        "Median API P95 (ms) | Median engine P95 (ms) | "
-        "Median AI-evaluated calls (%) | Median error rate | Median CPU (% one core) |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "Median P50 (ms) | Median P95 (ms) | Median P99 (ms) | P99 Reliable | "
+        "Max Q Depth | Drain (s) | Lost | Dup Audits | Median error rate | Median CPU (% core) |",
+        "|---|---:|---:|---:|---:|---:|:---:|---:|---:|---:|---:|---:|---:|",
     ]
     for group in report["summary_groups"]:
         metrics = group["metrics"]
         lines.append(
-            "| {configuration} | {rate:g} | {throughput} | {latency} | {queue} | "
-            "{api} | {engine} | {ai} | {error} | {cpu} |".format(
+            "| {configuration} | {rate:g} | {throughput} | {p50} | {p95} | {p99} | "
+            "{p99_ok} | {qdepth} | {drain} | {lost} | {dups} | {error} | {cpu} |".format(
                 configuration=group["configuration"],
                 rate=group["target_rate_calls_per_second"],
                 throughput=metrics["throughput_calls_per_second"]["median"],
-                latency=metrics["latency_p95_ms"]["median"],
-                queue=metrics["queue_wait_p95_ms"]["median"],
-                api=(
-                    metrics["api_ingestion_p95_ms"]["median"]
-                    if metrics["api_ingestion_p95_ms"]["median"] is not None
+                p50=metrics["latency_p50_ms"]["median"],
+                p95=metrics["latency_p95_ms"]["median"],
+                p99=metrics["latency_p99_ms"]["median"],
+                p99_ok="Yes" if group.get("p99_reliable") else "No (N<100)",
+                qdepth=(
+                    metrics["max_queue_depth"]["median"]
+                    if metrics["max_queue_depth"]["median"] is not None
                     else "n/a"
                 ),
-                engine=metrics["verification_p95_ms"]["median"],
-                ai=(
-                    f"{metrics['actual_ai_evaluation_rate']['median'] * 100:.1f}%"
-                    if metrics["actual_ai_evaluation_rate"]["median"] is not None
+                drain=(
+                    metrics["backlog_drain_seconds"]["median"]
+                    if metrics["backlog_drain_seconds"]["median"] is not None
+                    else "n/a"
+                ),
+                lost=(
+                    metrics["lost_calls"]["median"]
+                    if metrics["lost_calls"]["median"] is not None
+                    else "n/a"
+                ),
+                dups=(
+                    metrics["duplicate_audit_effects"]["median"]
+                    if metrics["duplicate_audit_effects"]["median"] is not None
                     else "n/a"
                 ),
                 error=metrics["error_rate"]["median"],
                 cpu=metrics["cpu_percent_of_one_core"]["median"],
             )
         )
-    lines.extend(["", "## Interpretation", ""])
+    lines.extend(["", "## Interpretation & Architecture Boundaries", ""])
     lines.extend(f"- {note}" for note in report["interpretation_limits"])
     lines.extend(
         [
-            "",
-            "Local throughput extrapolation is intentionally not presented as a production "
-            "projection. Production claims require representative hardware, workload, "
-            "database durability settings, network path, and sustained multi-hour testing.",
+            "- **Proposed Production Scale-Out Architecture (Not Implemented):** Single-node "
+            "SQLite WAL serializes all writes onto one writer lock (`~15 calls/s` ceiling "
+            "with `FULL` WAL sync). Moving beyond ~15 calls/s sustained throughput with strict HA "
+            "requires migrating persistence to PostgreSQL (connection pool + "
+            "`SELECT ... FOR UPDATE SKIP LOCKED` / group commit) paired with a durable distributed "
+            "message broker (Kafka / RabbitMQ / NATS JetStream) and horizontally partitioned "
+            "worker pools.",
             "",
         ]
     )

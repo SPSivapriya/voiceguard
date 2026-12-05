@@ -33,6 +33,22 @@ def _ratio(numerator: int, denominator: int) -> float | None:
     return round(numerator / denominator, 4) if denominator else None
 
 
+def _wilson_ci_95(successes: int, total: int) -> dict[str, float] | None:
+    """Return 95% Wilson score interval for a binomial proportion."""
+    if total <= 0:
+        return None
+    z = 1.959963984540054
+    p = successes / total
+    z2 = z * z
+    denom = 1.0 + z2 / total
+    center = (p + z2 / (2.0 * total)) / denom
+    margin = (z * math.sqrt((p * (1.0 - p) + z2 / (4.0 * total)) / total)) / denom
+    return {
+        "lower": round(max(0.0, center - margin), 4),
+        "upper": round(min(1.0, center + margin), 4),
+    }
+
+
 def evaluate_dataset(
     dataset_path: Path,
     policy_path: Path,
@@ -55,6 +71,11 @@ def evaluate_dataset(
         raise ValueError("dataset labels and engine policy versions do not match")
 
     counters = {invariant_id: Counter() for invariant_id in registry.enabled_policy_ids}
+    family_outcomes: dict[str, dict[str, list[bool]]] = {
+        invariant_id: {} for invariant_id in registry.enabled_policy_ids
+    }
+    valid_families: set[str] = set()
+    predicted_call_statuses: Counter[str] = Counter()
     latencies: dict[str, list[float]] = {
         invariant_id: [] for invariant_id in registry.enabled_policy_ids
     }
@@ -99,6 +120,12 @@ def evaluate_dataset(
                 continue
 
             counters[invariant_id]["support"] += 1
+            if expected_result.status == InvariantStatus.FAIL:
+                counters[invariant_id]["expected_fail"] += 1
+            elif expected_result.status == InvariantStatus.PASS:
+                counters[invariant_id]["expected_pass"] += 1
+            elif expected_result.status == InvariantStatus.REVIEW:
+                counters[invariant_id]["expected_review"] += 1
             predicted_failure = result.status == InvariantStatus.FAIL
             actual_failure = expected_result.status == InvariantStatus.FAIL
             if actual_failure and predicted_failure:
@@ -111,8 +138,10 @@ def evaluate_dataset(
                 counters[invariant_id]["true_negative"] += 1
             if result.status == InvariantStatus.REVIEW:
                 counters[invariant_id]["review"] += 1
-            if result.status == expected_result.status:
+            matched = result.status == expected_result.status
+            if matched:
                 counters[invariant_id]["exact_match"] += 1
+            family_outcomes[invariant_id].setdefault(case.scenario_family, []).append(matched)
         audit = aggregate_results(
             call=call,
             policy_bundle=registry.policy_bundle,
@@ -120,6 +149,8 @@ def evaluate_dataset(
             evaluation_id=case.case_id,
             evaluation_timestamp=call.timestamp,
         )
+        valid_families.add(case.scenario_family)
+        predicted_call_statuses[audit.final_status.value] += 1
         call_status_matrix[case.expected_call_status.value][audit.final_status.value] += 1
 
     invariant_metrics: dict[str, dict[str, object]] = {}
@@ -136,8 +167,16 @@ def evaluate_dataset(
         )
         ordered_latencies = sorted(latencies[invariant_id])
         p95_index = max(0, math.ceil(len(ordered_latencies) * 0.95) - 1)
+        family_map = family_outcomes[invariant_id]
         invariant_metrics[invariant_id] = {
             "applicable_support": values["support"],
+            "expected_fail_count": values["expected_fail"],
+            "expected_pass_count": values["expected_pass"],
+            "expected_review_count": values["expected_review"],
+            "independent_family_support": len(family_map),
+            "independent_family_all_variants_matched": sum(
+                1 for outcomes in family_map.values() if all(outcomes)
+            ),
             "out_of_scope_cases": values["out_of_scope"],
             "true_positive": true_positive,
             "false_positive": false_positive,
@@ -148,11 +187,21 @@ def evaluate_dataset(
             "precision": precision,
             "recall": recall,
             "f1": f1,
+            "confidence_intervals_95": {
+                "precision": _wilson_ci_95(true_positive, true_positive + false_positive),
+                "recall": _wilson_ci_95(true_positive, true_positive + false_negative),
+                "exact_status_accuracy": _wilson_ci_95(values["exact_match"], values["support"]),
+            },
             "mean_latency_ms": round(sum(ordered_latencies) / len(ordered_latencies), 4),
             "p95_latency_ms": round(ordered_latencies[p95_index], 4),
         }
 
+    valid_support = len(cases) - len(quarantined_case_ids)
+    call_exact_matches = sum(
+        call_status_matrix[status.value][status.value] for status in CallStatus
+    )
     return {
+        "dataset_version": cases[0].dataset_version,
         "dataset_split": expected_split.value,
         "dataset_sha256": hashlib.sha256(data).hexdigest(),
         "dataset_case_count": len(cases),
@@ -161,21 +210,21 @@ def evaluate_dataset(
             for status in CallStatus
         },
         "input_integrity": {
-            "evaluated_valid_cases": len(cases) - len(quarantined_case_ids),
+            "evaluated_valid_cases": valid_support,
             "quarantined_case_count": len(quarantined_case_ids),
             "quarantine_reasons": dict(sorted(quarantine_reasons.items())),
             "quarantined_case_ids": quarantined_case_ids,
             "quarantined_cases_receive_no_safety_verdict": True,
         },
         "call_level_evaluation": {
-            "support": len(cases) - len(quarantined_case_ids),
-            "exact_status_matches": sum(
-                call_status_matrix[status.value][status.value] for status in CallStatus
-            ),
-            "exact_status_accuracy": _ratio(
-                sum(call_status_matrix[status.value][status.value] for status in CallStatus),
-                len(cases) - len(quarantined_case_ids),
-            ),
+            "support": valid_support,
+            "independent_family_support": len(valid_families),
+            "exact_status_matches": call_exact_matches,
+            "exact_status_accuracy": _ratio(call_exact_matches, valid_support),
+            "exact_status_accuracy_ci95": _wilson_ci_95(call_exact_matches, valid_support),
+            "predicted_call_status_counts": {
+                status.value: predicted_call_statuses[status.value] for status in CallStatus
+            },
             "confusion_matrix": {
                 expected: {
                     predicted.value: call_status_matrix[expected][predicted.value]

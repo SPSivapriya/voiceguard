@@ -1,0 +1,73 @@
+{
+  "all_passed": true,
+  "executed_at": "2026-12-05T06:26:44.292049+00:00",
+  "experiments": [
+    {
+      "audit_hash_chain_valid": true,
+      "completed_calls": 6,
+      "duplicate_audit_effects": 0,
+      "expected_accepted_calls": 6,
+      "experiment": "terminate_worker",
+      "lost_calls": 0,
+      "passed": true,
+      "persisted_evaluation_runs": 6,
+      "retried_jobs": 1,
+      "silent_pass_count": 0
+    },
+    {
+      "audit_hash_chain_valid": true,
+      "completed_calls": 8,
+      "delivered_attempts": 24,
+      "duplicate_audit_effects": 0,
+      "expected_accepted_calls": 8,
+      "experiment": "duplicate_task_delivery",
+      "lost_calls": 0,
+      "passed": true,
+      "persisted_evaluation_runs": 8,
+      "retried_jobs": 0,
+      "silent_pass_count": 0
+    },
+    {
+      "audit_hash_chain_valid": true,
+      "completed_calls": 5,
+      "duplicate_audit_effects": 0,
+      "expected_accepted_calls": 5,
+      "experiment": "database_lock",
+      "lock_duration_seconds": 0.3,
+      "lost_calls": 0,
+      "passed": true,
+      "persisted_evaluation_runs": 5,
+      "retried_jobs": 0,
+      "silent_pass_count": 0
+    },
+    {
+      "audit_hash_chain_valid": true,
+      "completed_calls": 12,
+      "duplicate_audit_effects": 0,
+      "expected_accepted_calls": 12,
+      "experiment": "pause_and_resume_processing",
+      "lost_calls": 0,
+      "passed": true,
+      "persisted_evaluation_runs": 12,
+      "queue_depth_while_paused": 7,
+      "retried_jobs": 0,
+      "silent_pass_count": 0
+    },
+    {
+      "audit_hash_chain_valid": true,
+      "completed_calls": 10,
+      "duplicate_audit_effects": 0,
+      "expected_accepted_calls": 10,
+      "experiment": "bounded_queue_backpressure",
+      "lost_calls": 0,
+      "offered_calls": 25,
+      "passed": true,
+      "persisted_evaluation_runs": 10,
+      "queue_capacity": 10,
+      "rejected_calls": 15,
+      "retried_jobs": 0,
+      "silent_pass_count": 0
+    }
+  ],
+  "schema_version": "voiceguard-failure-injection-v1"
+}

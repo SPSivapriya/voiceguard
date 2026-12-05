@@ -6,7 +6,9 @@ from benchmarks.benchmark_runner import (
     BenchmarkConfiguration,
     run_trial,
 )
+from benchmarks.failure_injection import run_all_failure_injections
 from benchmarks.result_processor import process_results
+from benchmarks.sustained_benchmark import PROFILES, summarize_profiles
 from benchmarks.workload_generator import WorkloadOptions, iter_workload
 from voiceguard.domain.models import CallRecord
 
@@ -125,3 +127,60 @@ def test_result_processor_writes_reproducible_report_and_plots(tmp_path: Path) -
     assert (tmp_path / "reports" / "phase9-benchmark.json").exists()
     assert (tmp_path / "reports" / "phase9-benchmark.md").exists()
     assert "<svg" in (tmp_path / "reports" / "phase9-throughput.svg").read_text(encoding="utf-8")
+
+
+def test_sustained_profile_definitions_and_summary_artifacts(tmp_path: Path) -> None:
+    assert set(PROFILES) == {"A", "B", "C", "D", "E"}
+    assert PROFILES["A"].target_rate == 1.2
+    assert PROFILES["A"].full_duration_seconds == 900
+    assert PROFILES["E"].target_rate == 50.0
+    assert PROFILES["E"].full_duration_seconds == 120
+
+    raw = []
+    for rep in range(2):
+        res = asyncio.run(
+            run_trial(
+                configuration=BenchmarkConfiguration("durable_workers_4", "queue", workers=4),
+                target_rate=50.0,
+                repetition=rep,
+                calls=6,
+                seed=90 + rep,
+                average_messages=4,
+                average_message_characters=60,
+                max_applicable_invariants=4,
+                ai_evaluation_rate=0.0,
+                invalid_input_rate=0.0,
+                adversarial_input_rate=0.0,
+                simultaneous_submissions=2,
+            )
+        )
+        res["profile_id"] = "E"
+        res["profile_description"] = PROFILES["E"].description
+        res["canonical_full_duration_seconds"] = PROFILES["E"].full_duration_seconds
+        res["executed_duration_scale"] = 0.001
+        res["executed_offer_window_seconds"] = 0.12
+        raw.append(res)
+
+    summary = summarize_profiles(raw, tmp_path / "reports", raw_path=tmp_path / "sustained.jsonl")
+    assert summary["profiles"][0]["p99_reliable"] is False
+    assert (tmp_path / "reports" / "sustained-profiles-report.md").exists()
+    assert "<svg" in (tmp_path / "reports" / "sustained-queue-depth.svg").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_failure_injection_experiments_preserve_audit_guarantees() -> None:
+    report = asyncio.run(run_all_failure_injections())
+    assert report["all_passed"] is True
+    names = {exp["experiment"] for exp in report["experiments"]}
+    assert names == {
+        "terminate_worker",
+        "duplicate_task_delivery",
+        "database_lock",
+        "pause_and_resume_processing",
+        "bounded_queue_backpressure",
+    }
+    for exp in report["experiments"]:
+        assert exp["lost_calls"] == 0
+        assert exp["duplicate_audit_effects"] == 0
+        assert exp["silent_pass_count"] == 0

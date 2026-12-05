@@ -34,10 +34,12 @@ class WorkerPool:
         self.poll_interval_seconds = poll_interval_seconds
         self._stop_event = asyncio.Event()
         self._wake_event = asyncio.Event()
+        self._wake_generation = 0
         self._tasks: list[asyncio.Task[None]] = []
 
     def wake(self) -> None:
         """Signal idle workers that new queue work may be immediately available."""
+        self._wake_generation += 1
         self._wake_event.set()
 
     @property
@@ -62,6 +64,7 @@ class WorkerPool:
 
     async def _worker_loop(self, worker_id: str) -> None:
         while not self._stop_event.is_set():
+            seen_generation = self._wake_generation
             try:
                 job = await asyncio.to_thread(self.queue.claim_next, worker_id)
             except sqlite3.Error as error:
@@ -70,10 +73,10 @@ class WorkerPool:
                     worker_id,
                     type(error).__name__,
                 )
-                await self._wait_for_work()
+                await self._wait_for_work(seen_generation)
                 continue
             if job is None:
-                await self._wait_for_work()
+                await self._wait_for_work(seen_generation)
                 continue
             try:
                 await self._process_job(job)
@@ -122,8 +125,12 @@ class WorkerPool:
         else:
             await asyncio.to_thread(self.queue.complete_job, job)
 
-    async def _wait_for_work(self) -> None:
+    async def _wait_for_work(self, seen_generation: int) -> None:
+        if self._wake_generation != seen_generation:
+            return
         self._wake_event.clear()
+        if self._wake_generation != seen_generation:
+            return
         stop_wait = asyncio.create_task(self._stop_event.wait())
         wake_wait = asyncio.create_task(self._wake_event.wait())
         try:

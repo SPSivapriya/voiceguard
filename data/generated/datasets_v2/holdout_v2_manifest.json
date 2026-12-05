@@ -1,0 +1,12 @@
+{
+  "corpus_file": "holdout_v2.jsonl",
+  "corpus_name": "holdout_v2",
+  "corpus_sha256": "26027a3c0fc72e2879cfd8f91c456deb8bbe8f54d074df99c5ee65997075b27e",
+  "curated_seed_count": 18,
+  "dataset_version": "voiceguard-holdout-v2",
+  "generated_case_count": 234,
+  "generation_seed": 20260519,
+  "policy_bundle_version": "demo-v1.1.0",
+  "seed_catalog_sha256": "069756160cb71ca500f544e1176409c38b897a2d0c002dde55c9645826e8306b",
+  "variants_per_seed": 13
+}

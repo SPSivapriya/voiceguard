@@ -25,7 +25,7 @@ Deterministic checks run first so a confirmed violation cannot be overturned by 
 
 ## 3. User Interface Design
 
-The `voiceguard` CLI supports audit, batch audit, inspection, policy listing, reports, metrics and benchmarks with automation exit codes. A React + TypeScript + Vite dashboard served by FastAPI at `/` provides Overview, Call Monitoring, Call Detail, Violations, Invariants, Policies, Agent Analytics, Performance, Audit History and Reports backed by live SQLite APIs.
+The `voiceguard` CLI supports audit, batch audit, inspection, policy listing, reports, metrics and benchmarks with automation exit codes. A React + TypeScript + Vite dashboard served by FastAPI at `/` provides Overview, Call Monitoring, Call Detail, Violations, Invariants, Policies, Agent Analytics, Performance, Audit History and Reports backed by live SQLite APIs and covered by 21 Vitest UI tests.
 
 ## 4. System Architecture & Technical Approach
 
@@ -39,23 +39,26 @@ Pydantic call, context, policy, result and evidence models protect boundaries. F
 
 Missing or conflicting trusted facts, malformed or incomplete transcripts, ambiguous intent and model/provider failures fail closed to REVIEW or rejection, never implicit PASS. Idempotency binds call identity, payload digest and evaluation configuration; changed policy creates a new historical evaluation. Worker leases, fencing checks, unique job keys, transactions and retries limit duplicate effects and concurrent claims.
 
-The automated suite covers all eight invariants, adversarial/property cases, API/queue concurrency, stale-worker fencing, persistence failures and recovery. The full local suite passed 251 tests; results are local test evidence, not proof of production correctness.
+The automated suite covers all eight invariants, adversarial/property cases, API/queue concurrency, worker fencing, failure injections and dataset integrity (256 passing local tests; not proof of production correctness).
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
-The 33-trial synthetic benchmark used CPython 3.12.10, Windows 11, SQLite 3.49.1 and 12 logical CPUs. Each trial offered 12 calls; figures below are medians across three four-worker durable-SQLite trials. P99 equals P95 at this small sample size.
+The 33-trial synthetic benchmark used CPython 3.12.10, Windows 11, SQLite 3.49.1 and 12 logical CPUs (`N=105` calls/trial, distinct `P99`). Medians across three four-worker durable-SQLite trials:
 
-| Offered calls/s | Throughput/s | P50 ms | P95 ms | P99 ms | Errors |
+| Offered calls/s | Throughput/s | P50 ms | P95 ms | P99 ms | Lost / Dup |
 |---:|---:|---:|---:|---:|---:|
-| 1.2 | 1.2802 | 131.206 | 174.540 | 174.540 | 0% |
-| 50 | 11.5945 | 540.617 | 767.833 | 767.833 | 0% |
+| 1.2 | 1.1625 | 135.503 | 201.781 | 211.956 | 0 / 0 |
+| 10.0 | 9.6004 | 108.838 | 211.094 | 318.604 | 0 / 0 |
+| 50.0 | 14.7743 | 2788.598 | 4541.167 | 4624.774 | 0 / 0 |
 
-On the 117-case development set, all eight checks measured precision 1.00, recall 1.00 and F1 1.00 for FAIL as the positive class. This curated score does not generalize: on the frozen holdout, exact call-status match was 39/65 (60%); all 26 labelled PASS calls became REVIEW. See the [benchmark report](benchmarks/reports/phase9-benchmark.md), [development results](docs/phase4-deterministic-engine.md) and [holdout results](docs/phase8-validation.md).
+Scaled Profiles A–E (`3` reps, `5%` duration scale) kept queue depth `<=2` up to `10/s` (`9.8155/s`), drained `25/s`–`50/s` bursts in `1.17s`–`2.24s` (`0` lost/duplicate audits) and passed five failure-injection tests.
+
+Development accuracy scored `1.00` F1 across all eight checks (117 cases). Frozen v1 holdout matched `39/65` (`60%`, incomplete auth context -> `REVIEW`); independent frozen v2 holdout matched `711/832` (`85.46%`) across all eight checks (`0` false `PASS`). See [benchmark](benchmarks/reports/phase9-benchmark.md), [sustained](benchmarks/reports/sustained-profiles-report.md) and [v2 holdout](docs/dataset-v2-evaluation.md) reports.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
-At 50 offered calls/s, queue-wait P95 was 636.182 ms and API-ingestion P95 655.657 ms, versus 23.767 ms verification P95; CPU reached 51.549% of one core. Four workers saturated near 10.5–12.1 calls/s in 12-call trials; eight dropped to 9.60 calls/s due to SQLite write contention. Short trials near 10x the daily-average rate (11.57 calls/s) do not establish sustained capacity. Production work should profile SQLite lock waits, then test PostgreSQL, a durable distributed queue, partitioned workers and sustained multi-hour workloads.
+At `50/s`, durable SQLite saturated near `14.77–15.87/s` (queue-wait P95 `2013.889 ms`, API P95 `213.556 ms`, engine P95 `14.331 ms`, CPU `62.92%`, RSS ~`36.7 MB`); eight workers dropped to `13.356/s` from write contention, while `WAL NORMAL` reached `18.161/s`. SQLite covers `100K/day` (`1.157/s`) and transient bursts; sustained `>15/s` or HA production scale requires PostgreSQL (`SELECT ... FOR UPDATE SKIP LOCKED`) plus a durable broker (Kafka/RabbitMQ).
 
 ## 8. AI Assistance Audit Log
 
-Recorded assistance used Copilot SDK in VS Code (`gpt-6-luna` per session telemetry) and Google Antigravity (`Gemini 4 Hydrogen`). No ChatGPT use is recorded in accessible history. The optional Ollama adapter was not evaluated with a real model. Chronological disclosures and tested flawed-logic incidents are in [docs/AI_ASSISTANCE_AUDIT.md](docs/AI_ASSISTANCE_AUDIT.md).
+Planning, requirement analysis, prompt preparation, code-review guidance and defense prep used ChatGPT (`GPT-6`; no direct code generation). Implementation, tests and debugging used Copilot SDK in VS Code (`gpt-6-luna` per telemetry) and Google Antigravity (`Gemini 4 Hydrogen`). Optional Ollama was not evaluated with a real model. Chronological disclosures and tested flawed-logic incidents are in [docs/AI_ASSISTANCE_AUDIT.md](docs/AI_ASSISTANCE_AUDIT.md).

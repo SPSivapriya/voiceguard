@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from weakref import ref as _weakref
 
 from voiceguard.domain.models import CallRecord, PolicyBundle, ProcessingFailure
 from voiceguard.evaluators.hybrid import HybridEvaluation
@@ -21,6 +22,28 @@ from voiceguard.persistence.sqlite import IdempotencyConflict
 from voiceguard.policies.registry import policy_bundle_digest
 
 _GENESIS_HASH = "0" * 64
+_POLICY_SERIALIZATION_CACHE: dict[int, tuple[_weakref[PolicyBundle], tuple[str, str]]] = {}
+
+
+def _serialized_policy(policy_bundle: PolicyBundle) -> tuple[str, str]:
+    policy_key = id(policy_bundle)
+    cached_entry = _POLICY_SERIALIZATION_CACHE.get(policy_key)
+    if cached_entry is not None and cached_entry[0]() is policy_bundle:
+        return cached_entry[1]
+    bundle_hash = policy_bundle_digest(policy_bundle)
+    policy_json = _canonical_json(policy_bundle.model_dump(mode="json"))
+    pair = (bundle_hash, policy_json)
+    try:
+        _POLICY_SERIALIZATION_CACHE[policy_key] = (
+            _weakref(
+                policy_bundle,
+                lambda _ref, k=policy_key: _POLICY_SERIALIZATION_CACHE.pop(k, None),
+            ),
+            pair,
+        )
+    except TypeError:
+        pass
+    return pair
 
 
 def _canonical_json(value: object) -> str:
@@ -490,13 +513,12 @@ class SQLiteEvaluationRepository:
             raise ValueError("audit trusted-context digest does not match the submitted call")
         if audit.policy_bundle_version != policy_bundle.version:
             raise ValueError("audit policy version does not match the submitted policy")
-        bundle_hash = policy_bundle_digest(policy_bundle)
+        bundle_hash, policy_json = _serialized_policy(policy_bundle)
         if audit.policy_bundle_hash != bundle_hash:
             raise ValueError("audit policy digest does not match the submitted policy")
 
         now = _utc_iso()
         expiry = self._job_expiry(now)
-        policy_json = _canonical_json(policy_bundle.model_dump(mode="json"))
         manifest_json = _canonical_json(configuration_manifest)
         audit_json = _canonical_json(audit.model_dump(mode="json"))
         report_json = _canonical_json(evaluation.model_dump(mode="json"))
@@ -604,54 +626,63 @@ class SQLiteEvaluationRepository:
                     now,
                 ),
             )
-            for index, result in enumerate(audit.results):
-                connection.execute(
+            if audit.results:
+                connection.executemany(
                     """
                     INSERT INTO phase6_invariant_results (
                         evaluation_id, result_index, invariant_id, status,
                         evaluator_source, result_json
                     ) VALUES (?, ?, ?, ?, ?, ?)
                     """,
-                    (
-                        audit.evaluation_id,
-                        index,
-                        result.invariant_id,
-                        result.status.value,
-                        result.evaluator_source.value,
-                        _canonical_json(result.model_dump(mode="json")),
-                    ),
+                    [
+                        (
+                            audit.evaluation_id,
+                            index,
+                            result.invariant_id,
+                            result.status.value,
+                            result.evaluator_source.value,
+                            _canonical_json(result.model_dump(mode="json")),
+                        )
+                        for index, result in enumerate(audit.results)
+                    ],
                 )
-            for index, violation in enumerate(audit.violations):
-                connection.execute(
+            if audit.violations:
+                connection.executemany(
                     """
                     INSERT INTO phase6_violations (
                         evaluation_id, violation_index, invariant_id,
                         severity, details_json
                     ) VALUES (?, ?, ?, ?, ?)
                     """,
-                    (
-                        audit.evaluation_id,
-                        index,
-                        violation.invariant_id,
-                        violation.severity.value,
-                        _canonical_json(violation.model_dump(mode="json")),
-                    ),
+                    [
+                        (
+                            audit.evaluation_id,
+                            index,
+                            violation.invariant_id,
+                            violation.severity.value,
+                            _canonical_json(violation.model_dump(mode="json")),
+                        )
+                        for index, violation in enumerate(audit.violations)
+                    ],
                 )
-            for finding in audit.risk_findings:
-                connection.execute(
+            if audit.risk_findings:
+                connection.executemany(
                     """
                     INSERT INTO phase6_risk_findings (
                         evaluation_id, invariant_id, score_contribution,
                         priority, details_json
                     ) VALUES (?, ?, ?, ?, ?)
                     """,
-                    (
-                        audit.evaluation_id,
-                        finding.invariant_id,
-                        finding.score_contribution,
-                        finding.priority.value,
-                        _canonical_json(finding.model_dump(mode="json")),
-                    ),
+                    [
+                        (
+                            audit.evaluation_id,
+                            finding.invariant_id,
+                            finding.score_contribution,
+                            finding.priority.value,
+                            _canonical_json(finding.model_dump(mode="json")),
+                        )
+                        for finding in audit.risk_findings
+                    ],
                 )
             connection.execute(
                 """

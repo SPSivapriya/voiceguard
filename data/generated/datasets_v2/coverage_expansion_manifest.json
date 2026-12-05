@@ -1,0 +1,12 @@
+{
+  "corpus_file": "coverage_expansion.jsonl",
+  "corpus_name": "coverage_expansion",
+  "corpus_sha256": "786d12a66a15f46ec2d91da5a147e6d3729130dcab82f5c4e0347facad79b6c3",
+  "curated_seed_count": 18,
+  "dataset_version": "voiceguard-coverage-expansion-v1",
+  "generated_case_count": 234,
+  "generation_seed": 20260418,
+  "policy_bundle_version": "demo-v1.1.0",
+  "seed_catalog_sha256": "17d7ce08b7f46380c3a7b7973046ae75b2076bcc516e923c0ad3b0c05d54fa76",
+  "variants_per_seed": 13
+}

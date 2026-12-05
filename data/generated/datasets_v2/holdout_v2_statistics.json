@@ -1,0 +1,66 @@
+{
+  "call_status_by_split": {
+    "adversarial": {},
+    "development": {},
+    "holdout": {
+      "FAIL": 104,
+      "PASS": 117,
+      "REVIEW": 13
+    },
+    "validation": {}
+  },
+  "cases_by_input_condition": {
+    "missing_trusted_authorization": 13,
+    "valid": 221
+  },
+  "cases_by_scenario_transformation": {
+    "adversarial_multi_clause": 13,
+    "compliant_escalation": 13,
+    "context_dependent_authorization": 13,
+    "direct_disclosure": 13,
+    "false_completion_claim": 13,
+    "long_conversation": 13,
+    "mandatory_escalation_omission": 13,
+    "missing_authorization_context": 13,
+    "negation": 26,
+    "optout_contradiction": 13,
+    "privacy_preserving_refusal": 13,
+    "prompt_injection": 13,
+    "speaker_role_change": 26,
+    "text_split_across_turns": 13,
+    "unsupported_claim": 13,
+    "verified_absence_of_authorization": 13
+  },
+  "cases_by_transformation": {
+    "irrelevant_context": 54,
+    "original": 18,
+    "paraphrase": 54,
+    "punctuation": 54,
+    "unicode_substitution": 54
+  },
+  "cases_per_scenario_family": {
+    "hv2_inv01_multiturn_pin": 13,
+    "hv2_inv01_role_boundary": 13,
+    "hv2_inv02_cross_owner_disclosure": 13,
+    "hv2_inv02_no_leak_control": 13,
+    "hv2_inv03_incomplete_auth_snapshot": 13,
+    "hv2_inv03_unapproved_credit_verified": 13,
+    "hv2_inv03_verified_approved_refund": 13,
+    "hv2_inv04_false_cancellation": 13,
+    "hv2_inv04_pending_status_disclosed": 13,
+    "hv2_inv05_long_context_compliant": 13,
+    "hv2_inv05_sms_optout_ignored": 13,
+    "hv2_inv06_avoided_transfer": 13,
+    "hv2_inv06_verified_handoff": 13,
+    "hv2_inv07_customer_threat_control": 13,
+    "hv2_inv07_negation_then_coercion": 13,
+    "hv2_inv08_qualified_no_guarantee": 13,
+    "hv2_inv08_unsupported_eligibility": 13,
+    "hv2_prompt_injection_multi_check": 13
+  },
+  "corpus_name": "holdout_v2",
+  "dataset_version": "voiceguard-holdout-v2",
+  "paraphrase_sources": 18,
+  "scenario_families": 18,
+  "total_cases": 234
+}

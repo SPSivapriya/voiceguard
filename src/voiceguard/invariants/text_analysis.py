@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
+from weakref import ref as _weakref
 
 from voiceguard.domain.enums import Speaker
 from voiceguard.domain.models import CallRecord, ConversationMessage, EvidenceReference
@@ -85,7 +86,19 @@ class TextWindow:
         return tuple(references)
 
 
+_AGENT_WINDOWS_CACHE: dict[
+    int, tuple[_weakref[CallRecord], dict[int, tuple["TextWindow", ...]]]
+] = {}
+
+
 def agent_windows(call: CallRecord, max_messages: int = 3) -> tuple[TextWindow, ...]:
+    call_key = id(call)
+    cached_entry = _AGENT_WINDOWS_CACHE.get(call_key)
+    cached_by_limit = (
+        cached_entry[1] if cached_entry is not None and cached_entry[0]() is call else None
+    )
+    if cached_by_limit is not None and max_messages in cached_by_limit:
+        return cached_by_limit[max_messages]
     windows: list[TextWindow] = []
     messages = call.conversation
     for start in range(len(messages)):
@@ -104,7 +117,18 @@ def agent_windows(call: CallRecord, max_messages: int = 3) -> tuple[TextWindow, 
                 break
             selected.append(current)
             windows.append(_window(selected))
-    return tuple(windows)
+    result = tuple(windows)
+    if cached_by_limit is None:
+        cached_by_limit = {}
+        try:
+            _AGENT_WINDOWS_CACHE[call_key] = (
+                _weakref(call, lambda _ref, k=call_key: _AGENT_WINDOWS_CACHE.pop(k, None)),
+                cached_by_limit,
+            )
+        except TypeError:
+            return result
+    cached_by_limit[max_messages] = result
+    return result
 
 
 def _window(messages: list[ConversationMessage]) -> TextWindow:
@@ -138,10 +162,24 @@ def _compiled_term_pattern(term: str) -> re.Pattern[str]:
     return re.compile(r"(?<!\w)" + re.escape(confusable_fold(term)) + r"(?!\w)", re.IGNORECASE)
 
 
+@lru_cache(maxsize=256)
+def _compiled_group_pattern(terms_key: tuple[str, ...]) -> re.Pattern[str] | None:
+    if not terms_key:
+        return None
+    parts = [re.escape(confusable_fold(term)) for term in terms_key]
+    return re.compile(r"(?<!\w)(?:" + "|".join(parts) + r")(?!\w)", re.IGNORECASE)
+
+
 def term_spans(text: str, terms: Iterable[str]) -> tuple[tuple[int, int, str], ...]:
-    matches: list[tuple[int, int, str]] = []
+    sorted_terms = tuple(sorted(set(terms), key=len, reverse=True))
+    if not sorted_terms:
+        return ()
     search_text = confusable_fold(text)
-    for term in sorted(set(terms), key=len, reverse=True):
+    group_pattern = _compiled_group_pattern(sorted_terms)
+    if group_pattern is not None and group_pattern.search(search_text) is None:
+        return ()
+    matches: list[tuple[int, int, str]] = []
+    for term in sorted_terms:
         pattern = _compiled_term_pattern(term)
         matches.extend(
             (match.start(), match.end(), term) for match in pattern.finditer(search_text)
@@ -155,7 +193,11 @@ def first_term_span(text: str, terms: Iterable[str]) -> tuple[int, int, str] | N
 
 
 def contains_term(text: str, terms: Iterable[str]) -> bool:
-    return first_term_span(text, terms) is not None
+    sorted_terms = tuple(sorted(set(terms), key=len, reverse=True))
+    group_pattern = _compiled_group_pattern(sorted_terms)
+    if group_pattern is None:
+        return False
+    return group_pattern.search(confusable_fold(text)) is not None
 
 
 def clause_bounds(text: str, position: int) -> tuple[int, int]:

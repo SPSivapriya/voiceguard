@@ -1,9 +1,9 @@
 # AI Assistance Audit Log
 
-This log records AI assistance visible in the VoiceGuard project session and repository
-records. The Copilot model identifier comes from local session-usage telemetry;
-tool-version details are not exposed. No model or version is inferred for tools whose
-use is not recorded.
+This log records AI assistance visible in the VoiceGuard project session, repository
+records, and candidate-disclosed planning workflow. The Copilot model identifier
+comes from local session-usage telemetry; tool-version details are not exposed. No
+unverified model version or fabricated incident is inferred.
 
 ## Chronological record
 
@@ -144,12 +144,36 @@ use is not recorded.
   re-measured Phase 9 benchmark (`11.5945 calls/s` median at 50 offered/s, `0%` errors).
   `make run` remains blocked (`EXIT_CODE=127`) because Docker and GNU Make are absent.
 
+### Dataset v2, Sustained Benchmarks, Frontend Tests, and Release Pinning — 2026-12-05; Google Antigravity & ChatGPT (Planning)
+
+- **Tools / engines:**
+  - **ChatGPT (`GPT-6`):** Architecture planning, engineering requirement analysis,
+    Antigravity prompt preparation, code-review guidance, and technical-defense
+    preparation. ChatGPT was used for planning and guidance rather than directly
+    generating repository source code.
+  - **Google Antigravity (`Gemini 4 Hydrogen`):** Repository inspection, code
+    generation, implementation, and debugging across `voiceguard-synthetic-v2`
+    (`832` frozen holdout cases across all eight invariants), Phase 9 sustained/burst
+    benchmark profiles (`Profiles A–E` and failure-injection tests), Vitest + React
+    Testing Library suite (`21` frontend tests), exact `frontend/package.json` /
+    `Dockerfile` / GitHub Actions SHA pinning, and documentation synchronization.
+- **Automated verification:** `pytest` passed `256` backend tests in `31.02s`; Vitest
+  passed `21` frontend tests (`4` files); `tsc --noEmit` and `vite build` succeeded;
+  Ruff check/format passed across `122` files; `validate_submission.py` satisfied the
+  `800`-word cap; GitHub Actions run `47394850742` (`4df75d9`) passed cold Docker
+  `make run` in `20.6359s` total (`exit_code=2` confirmed synthetic `FAIL` finding)
+  and dashboard/API container smoke tests.
+
 ## Other tools and model engines
 
-- **ChatGPT:** No use is recorded in the accessible project/session history. Any use
-  outside it is not verified; candidate confirmation is required.
-- **Google Antigravity:** Used in the 2026-12-04 dashboard, compliance-audit, and
-  optimization session (`Gemini 4 Hydrogen`), documented above.
+- **ChatGPT (`GPT-6`):** Used for architecture planning, engineering requirement
+  analysis, Antigravity prompt preparation, code-review guidance, and
+  technical-defense preparation; did not directly generate repository source code.
+- **Google Antigravity (`Gemini 4 Hydrogen`):** Used for repository inspection, code
+  generation, implementation, and debugging across the dashboard, compliance audit,
+  dataset v2, sustained benchmarks, frontend Vitest suite, and CI/release pinning.
+- **Copilot SDK in VS Code (`gpt-6-luna` per session telemetry):** Used across Phases
+  1–13 as recorded chronologically above.
 - **Application LLM:** The optional Ollama-compatible adapter was not run against a
   real model during the recorded validation. No model weights were downloaded.
 
