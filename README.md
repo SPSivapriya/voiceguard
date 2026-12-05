@@ -41,7 +41,7 @@ Autonomous voice agents operating over high call volumes can commit regulatory o
 - **Dependency Management:** `uv==0.13.12` with `pyproject.toml` exact pins and hash-locked `uv.lock`
 - **Frontend Dashboard:** React `19.3.1`, TypeScript `5.9.3`, Vite `6.4.6`, React Router `7.18.7`, Vitest `5.1.2`, Lucide icons
 - **Quality & Testing:** `pytest`, `hypothesis`, `coverage`, `ruff`, Vitest + React Testing Library
-- **Container & CI:** Multi-stage `Dockerfile` (digest-pinned `python:3.12.10-slim-bookworm` + `node:22.14.0-alpine`), GNU Make, GitHub Actions (`ubuntu-24.04`)
+- **Container & CI:** Multi-stage `Dockerfile` (digest-pinned `python:3.12.10-slim-bookworm` + `node:22.22.2-alpine`), GNU Make, GitHub Actions (`ubuntu-24.04`)
 
 ---
 

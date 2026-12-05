@@ -16,7 +16,7 @@ RUN uv sync --locked --no-default-groups --group build --no-install-project \
     && uv sync --locked --no-default-groups --no-install-project \
     && uv pip install --python /app/.venv/bin/python --no-deps /tmp/wheels/voiceguard-*.whl
 
-FROM node:22.14.0-alpine@sha256:9bef0ef1e268f60627da9ba7d7605e8831d5b56ad07487d24d1aa386336d1944 AS frontend-build
+FROM node:22.22.2-alpine@sha256:8ea2348b068a9544dae7317b4f3aafcdc032df1647bb7d768a05a5cad1a7683f AS frontend-build
 
 WORKDIR /frontend
 
